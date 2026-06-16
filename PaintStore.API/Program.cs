@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using PaintStore.API.DataAccess;
 
@@ -12,7 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Migrations ----- 数据迁移 ----- 合理的记录变化 ---- 自动apply到不同的环境中去
 //当数据库结构发生变化时，比如User Table加一个column （IsVIP）
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(x=>x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
 builder.Services.AddDbContext<PaintStoreDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("PaintStoreDb")));
 
 var app = builder.Build();
