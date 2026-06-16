@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PaintStore.API.DataAccess;
 using PaintStore.Models;
+using PaintStore.Models.DTOs;
 
 namespace PaintStore.API.Controllers
 {
@@ -10,11 +13,11 @@ namespace PaintStore.API.Controllers
     
     public class OrderController : ControllerBase
     {
-
+        private PaintStoreDbContext _dbContext;
         private List<Order> OrdersData;
-        public OrderController()
+        public OrderController(PaintStoreDbContext paintStoreDb)
         {
-            OrdersData = new List<Order>();
+            _dbContext = paintStoreDb;
         }
 
 
@@ -23,29 +26,35 @@ namespace PaintStore.API.Controllers
         
         public ActionResult GetOrderById(int id)
         {
-            Order order = new Order(1,new List<PaintProduct>());
-            if(id == order.Id)
+            Order? order = _dbContext.Orders.Include(o=>o.User).Include(o=>o.PaintProducts).FirstOrDefault(o=>o.Id == id);
+            if(order == null)
             {
-                return Ok(order);
+                return NotFound();
             }
-            return NotFound();
+            return Ok(order);
         }
 
-        
 
         // Create a new Order
         //key value data --->{} ---->json
         [HttpPost]
-        public ActionResult CreateOrder([FromBody] Order order) // auto binding from Json(Http body) to C#
-        {
-            //database will auto generate Id
-            order.Id = 100;
-            if (order.PaintProducts.Count <= 0)
-            {
-                throw new Exception("Cannot create empty order");
-            }
 
-            OrdersData.Add(order);
+        //我们在直接的使用数据库模型来传递 Http Post请求
+        public ActionResult CreateOrder([FromBody] OrderCreateDto orderCreateDto) // auto binding from Json(Http body) to C#
+        {
+            // if (order.PaintProducts.Count <= 0)
+            // {
+            //     throw new Exception("Cannot create empty order");
+            // }
+            Order order = new Order();
+            order.UserId = orderCreateDto.UserId;
+            
+            List<PaintProduct> paintProducts = _dbContext.PaintProducts.Where(p=>orderCreateDto.PaintProductIds.Contains(p.Id)).ToList();
+
+            order.PaintProducts = paintProducts;
+
+            _dbContext.Orders.Add(order);
+            _dbContext.SaveChanges();
 
             // return Created();
             return Created($"GetOrderId/{order.Id}",order); //when we return C# model, auto binding to json format
